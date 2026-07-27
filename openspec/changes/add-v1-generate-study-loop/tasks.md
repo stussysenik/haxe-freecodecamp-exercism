@@ -5,7 +5,7 @@
 
 ## 2. Core model (pure Haxe, all TDD)
 
-- [ ] 2.1 Content model: `Course/Unit/Lesson/Item` enums, canonical JSON serialization, SHA-256 content addressing with Merkle child-hash inclusion; stability + dedup tests
+- [x] 2.1 Content model: `Course/Unit/Lesson/Item` enums, canonical JSON serialization, SHA-256 content addressing with Merkle child-hash inclusion; stability + dedup tests
 - [ ] 2.2 Event model: `Event` enum, versioned JSONL encode/decode, unknown-event preservation on decode; round-trip tests
 - [ ] 2.3 SRS fold: SM-2-lite `dueItems(log, now)` per spec scenarios (reset on again, growing intervals, determinism, new-item interleave)
 - [ ] 2.4 Stats fold: total reviews, streak, daily heatmap buckets; recomputation-equivalence test (fold(live log) == fold(exported JSONL))

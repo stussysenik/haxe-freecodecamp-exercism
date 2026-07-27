@@ -63,6 +63,15 @@ siloing per course. Identity is structural, never a generated id or a position i
 The fold that answers "what should I study right now" — SM-2-lite scheduling computed
 from the `AnswerSubmitted` grades in the log. Derived, never stored.
 
+## Library
+
+The fold that answers "what courses are on this device" — the distinct `CourseGenerated`
+events, newest first. Derived, never stored.
+
+There is no list of courses kept beside the log. Content is keyed by its address, so the
+only record that a course was ever *asked for* is the event; the same tree generated twice
+is one library entry, dated by the later request.
+
 ## Generation Contract
 
 The requirement that LLM output be strict JSON matching the course schema, parsed and

@@ -12,42 +12,53 @@ import core.Event;
 	than a duplicate; the log is append-only and keyed by nothing, because order is its
 	only structure.
 
-	Task 4.1 replaces the implementation below with IndexedDB behind this same shape.
-	Synchronous for now — the seam exists so that swap is a substitution, not a rewrite.
+	Every method hands its result to a callback rather than returning it. IndexedDB is
+	asynchronous and cannot be made otherwise, so the seam is asynchronous everywhere —
+	including in the in-memory adapter, which answers immediately but through the same
+	shape. A synchronous seam would have made `Idb` a rewrite instead of a substitution.
+
+	Reads never fail: a course that is not there is `null`, which is the honest answer
+	whether the device has been wiped or the address was never real. Writes report
+	trouble to the handler the store was built with — see `Idb.open`.
 **/
 interface Store {
-	/** Keeps a course under its own content address and returns it. **/
-	function keep(course:Course):String;
+	/** Keeps a course under its own content address and hands back that address. **/
+	function keep(course:Course, done:(hash:String) -> Void):Void;
 
-	function course(hash:String):Null<Course>;
+	function course(hash:String, done:(Null<Course>) -> Void):Void;
 
-	function append(at:Float, event:Event):Void;
+	function append(at:Float, event:Event, done:() -> Void):Void;
 
-	function log():Array<Entry>;
+	function log(done:(Array<Entry>) -> Void):Void;
 }
 
+/**
+	The adapter that forgets. Used in tests, and as the fallback when the device refuses
+	to give the app a database — the app still works for the session, and says so.
+**/
 class Memory implements Store {
 	final content = new Map<String, Course>();
 	final entries:Array<Entry> = [];
 
 	public function new() {}
 
-	public function keep(course:Course):String {
+	public function keep(course:Course, done:(hash:String) -> Void):Void {
 		var hash = ContentHash.ofCourse(course);
 		if (!content.exists(hash))
 			content.set(hash, course);
-		return hash;
+		done(hash);
 	}
 
-	public function course(hash:String):Null<Course> {
-		return content.get(hash);
+	public function course(hash:String, done:(Null<Course>) -> Void):Void {
+		done(content.get(hash));
 	}
 
-	public function append(at:Float, event:Event):Void {
+	public function append(at:Float, event:Event, done:() -> Void):Void {
 		entries.push({at: at, event: event});
+		done();
 	}
 
-	public function log():Array<Entry> {
-		return entries.copy();
+	public function log(done:(Array<Entry>) -> Void):Void {
+		done(entries.copy());
 	}
 }

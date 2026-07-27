@@ -19,7 +19,7 @@
 
 ## 4. App
 
-- [ ] 4.1 IndexedDB facade (`events` append-only, `content` by hash) + in-memory test adapter; hash router with 4 views; deep-link test
+- [x] 4.1 IndexedDB facade (`events` append-only, `content` by hash) + in-memory test adapter; hash router with 4 views; deep-link test. The `Store` seam is now asynchronous throughout, since IndexedDB cannot be otherwise, and both object stores hold *text* — courses as `CourseSchema.write`/`parse`, events as `EventLog` JSONL lines — so persistence and export share one codec and a record from a future build survives as `Unknown` rather than being dropped. `Router` is pure (`app/Route.hx`), so every rule about addresses is tested on `interp`; navigation is real anchors plus `onhashchange`, so a deep link and a click take the same path. Two of the four views are deliberately thin: study is a placeholder for 4.2, stats shows the folded numbers but not the heatmap or export/import (4.3). The Idb adapter itself is unverified against a real browser — `StoreTest` states the contract it must satisfy; walking it on device is 5.1
 - [ ] 4.2 Study session view: MCQ, cloze, flashcard flows with typographic feedback, session lifecycle events, keyboard operation (space/enter/1–4), ≥44px touch targets
 - [ ] 4.3 Stats view (reviews, streak, heatmap as text/blocks) + JSONL export/import with append-only union merge; round-trip test
 - [ ] 4.4 PWA: manifest, hand-written cache-first service worker with build-time precache list; offline behavior per spec (study works, generation states it needs network)

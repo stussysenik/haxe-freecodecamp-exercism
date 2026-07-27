@@ -1,5 +1,7 @@
 package gen;
 
+import core.Canonical;
+import core.Canonical.Canon;
 import core.Content;
 
 /** Why a model's output is not a course. `path` is a dotted/indexed location in the JSON. **/
@@ -68,6 +70,64 @@ class CourseSchema {
 					}
 			]
 		});
+	}
+
+	/**
+		The inverse of `parse`, and the form a validated course is kept in on the device.
+
+		Storing the tree as its own schema JSON rather than as target-native objects keeps
+		one reader for both origins: what comes back from IndexedDB is validated by exactly
+		the code that validated what came back from the model, so a corrupted or
+		older-shaped record surfaces as a schema error instead of a half-built tree.
+
+		Canonical, so the stored bytes depend on structure alone.
+	**/
+	public static function write(course:Course):String {
+		return Canonical.write(CObj([
+			{k: "title", v: CStr(course.title)},
+			{k: "topic", v: CStr(course.topic)},
+			{
+				k: "units",
+				v: CList([
+					for (u in course.units)
+						CObj([
+							{k: "title", v: CStr(u.title)},
+							{
+								k: "lessons",
+								v: CList([
+									for (l in u.lessons)
+										CObj([
+											{k: "title", v: CStr(l.title)},
+											{k: "items", v: CList([for (i in l.items) canonItem(i)])}
+										])
+								])
+							}
+						])
+				])
+			}
+		]));
+	}
+
+	static function canonItem(i:Item):Canon {
+		return switch (i) {
+			case Flashcard(front, back):
+				CObj([{k: "kind", v: CStr("flashcard")}, {k: "front", v: CStr(front)}, {k: "back", v: CStr(back)}]);
+			case Cloze(text, gaps):
+				CObj([
+					{k: "kind", v: CStr("cloze")},
+					{k: "text", v: CStr(text)},
+					{k: "gaps", v: CList([for (g in gaps) CStr(g)])}
+				]);
+			case MultipleChoice(prompt, options, correct):
+				CObj([
+					{k: "kind", v: CStr("mcq")},
+					{k: "prompt", v: CStr(prompt)},
+					{k: "options", v: CList([for (o in options) CStr(o)])},
+					{k: "correct", v: CInt(correct)}
+				]);
+			case FreeRecall(prompt, rubric):
+				CObj([{k: "kind", v: CStr("freeRecall")}, {k: "prompt", v: CStr(prompt)}, {k: "rubric", v: CStr(rubric)}]);
+		}
 	}
 
 	/** Stage two: the items for a single lesson, written against that lesson's title. **/

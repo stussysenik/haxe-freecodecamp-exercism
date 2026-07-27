@@ -73,6 +73,28 @@ li::marker {
 	color: var(--gray-2);
 }
 
+/* Links carry the underline rather than a colour — the address bar is the app's only
+   navigation, so they have to read as controls without one. */
+a {
+	color: inherit;
+	text-underline-offset: 0.2em;
+}
+
+/* A link standing on its own line is a control, and gets a button's reach. */
+#app > a,
+ul a {
+	display: inline-block;
+	min-height: 44px;
+	line-height: 44px;
+}
+
+/* The courses on this device: numbering them would imply an order they do not have. */
+ul {
+	list-style: none;
+	padding-left: 0;
+	margin-top: calc(var(--step) / 4);
+}
+
 label {
 	display: block;
 	margin-top: var(--step);
@@ -126,6 +148,7 @@ button {
 	margin-top: var(--step);
 }
 
+a:focus-visible,
 button:focus-visible,
 input:focus-visible {
 	outline: 2px solid var(--ink);

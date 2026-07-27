@@ -123,4 +123,36 @@ class CourseSchemaTest extends Test {
 		Assert.same(Failed([Missing("units[0].lessons[0].items[1].back")]), CourseSchema.parse(partial),
 			"no partial tree may reach the content store");
 	}
+
+	/**
+		Writing is how a validated course is kept on the device, so it must land back as
+		the same tree — and byte-identically, since the stored form is what a future build
+		re-reads. Anything the writer emitted that the parser rejects would be a course
+		that cannot survive a reload.
+	**/
+	function testAWrittenCourseParsesBackUnchanged() {
+		var original:Course = {
+			title: "T",
+			topic: "t",
+			units: [
+				{
+					title: "U",
+					lessons: [
+						{
+							title: "L",
+							items: [
+								Flashcard("2 + 2", "4"),
+								Cloze("the \"gap\" is here", ["gap"]),
+								MultipleChoice("p", ["a", "b"], 1),
+								FreeRecall("p", "r")
+							]
+						}
+					]
+				}
+			]
+		};
+		var written = CourseSchema.write(original);
+		Assert.same(Ok(original), CourseSchema.parse(written));
+		Assert.equals(written, CourseSchema.write(course(written)), "the stored form must be stable");
+	}
 }

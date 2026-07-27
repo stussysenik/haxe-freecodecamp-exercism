@@ -89,7 +89,9 @@ enum Item {
 }
 
 // Derived, never stored: fold the log.
-function dueItems(log:Array<Event>, now:Date):Array<ItemRef>
+// The catalog is a parameter, not a lookup: the log records only what was *studied*,
+// so an item never yet presented is invisible to it and could never be scheduled.
+function due(log:Array<Entry>, catalog:Array<ItemRef>, now:Float):Array<ItemRef>
 ```
 
 ## Design — monochrome essentialism (anti-slop, structural)
@@ -105,7 +107,8 @@ session inherits them:
 - **Banned:** gradients, card shadows, border-radius soup, icons where a word works,
   emoji, decorative animation, hero sections.
 - Measure ≤ ~65ch, generous line-height, whitespace as the only container.
-- Touch targets ≥ 44px; keyboard-first on desktop (space/enter/1-4 to grade).
+- Touch targets ≥ 44px; keyboard-first on desktop (space to reveal, 1–3 to grade
+  again/good/easy — three grades, per the SM-2-lite decision in the change design).
 
 ## Testing Strategy
 

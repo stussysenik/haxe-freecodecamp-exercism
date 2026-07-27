@@ -107,7 +107,6 @@ class EventLog {
 	static function gradeName(g:Grade):String {
 		return switch (g) {
 			case Again: "again";
-			case Hard: "hard";
 			case Good: "good";
 			case Easy: "easy";
 		}
@@ -117,7 +116,6 @@ class EventLog {
 	static function grade(s:String):Null<Grade> {
 		return switch (s) {
 			case "again": Again;
-			case "hard": Hard;
 			case "good": Good;
 			case "easy": Easy;
 			default: null;

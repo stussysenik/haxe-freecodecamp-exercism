@@ -1,9 +1,11 @@
 package core;
 
-/** Anki-style self-grading, keyed 1–4 during study. **/
+/**
+	Anki-style self-grading, keyed 1–3 during study. Three grades rather than SM-2's
+	0–5: the extra rungs buy UI burden and no v1 payoff.
+**/
 enum Grade {
 	Again;
-	Hard;
 	Good;
 	Easy;
 }

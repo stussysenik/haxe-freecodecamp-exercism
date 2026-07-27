@@ -25,7 +25,7 @@ class EventLogTest extends Test {
 	}
 
 	function testEveryGradeSurvivesARoundTrip() {
-		for (g in [Again, Hard, Good, Easy]) {
+		for (g in [Again, Good, Easy]) {
 			var one = [entry(1, AnswerSubmitted("s", "h", "r", g))];
 			Assert.same(one, EventLog.decode(EventLog.encode(one)));
 		}
@@ -50,6 +50,13 @@ class EventLogTest extends Test {
 		var decoded = EventLog.decode(raw + "\n");
 		Assert.same([entry(9, Unknown(raw))], decoded);
 		Assert.equals(raw + "\n", EventLog.encode(decoded), "an unreadable event must survive export");
+	}
+
+	function testRetiredGradeIsPreservedRatherThanRejected() {
+		var raw = '{"at":9,"grade":"hard","itemHash":"h","response":"r","session":"s1","type":"answerSubmitted","v":1}';
+		var decoded = EventLog.decode(raw + "\n");
+		Assert.same([entry(9, Unknown(raw))], decoded);
+		Assert.equals(raw + "\n", EventLog.encode(decoded), "a grade this build dropped must still export");
 	}
 
 	function testFutureVersionIsPreservedVerbatim() {

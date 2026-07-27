@@ -58,6 +58,32 @@ p {
 	color: var(--gray-1);
 }
 
+h2 {
+	font-size: 1rem;
+	font-weight: 700;
+	margin-top: var(--step);
+}
+
+ol {
+	margin-top: calc(var(--step) / 4);
+	padding-left: 3ch;
+}
+
+li::marker {
+	color: var(--gray-2);
+}
+
+label {
+	display: block;
+	margin-top: var(--step);
+	color: var(--gray-1);
+}
+
+/* Secondary text: present, subordinate, never decorative. */
+.aside {
+	color: var(--gray-2);
+}
+
 /* Feedback is typographic: weight, strikethrough, inversion. Never hue. */
 .correct {
 	font-weight: 700;
@@ -73,6 +99,13 @@ p {
 	color: var(--paper);
 }
 
+/* A failure is stated, not coloured: full weight against the gray of ordinary prose. */
+.problem {
+	margin-top: var(--step);
+	font-weight: 700;
+	color: var(--ink);
+}
+
 button,
 input {
 	font: inherit;
@@ -81,6 +114,16 @@ input {
 	border: 1px solid var(--gray-3);
 	min-height: 44px;
 	padding: 0 calc(var(--step) / 2);
+}
+
+input {
+	display: block;
+	width: 100%;
+	margin-top: calc(var(--step) / 4);
+}
+
+button {
+	margin-top: var(--step);
 }
 
 button:focus-visible,

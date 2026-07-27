@@ -12,7 +12,7 @@
 
 ## 3. Generation
 
-- [ ] 3.1 Course JSON schema + validator in `src/gen/`; failure surfacing (typed errors, no repair); tests from malformed-output fixtures
+- [x] 3.1 Course JSON schema + validator in `src/gen/`; failure surfacing (typed errors, no repair); tests from malformed-output fixtures
 - [ ] 3.2 Cerebras client (chat completions, json_object mode) + two-stage prompt templates in `src/gen/prompts/`; key/model from local config; pick default model by validator pass-rate on 3 test topics
 - [ ] 3.3 Wire: topic input view → generate → validated tree → content store → `CourseGenerated` event → outline view; visible error + retry path
 

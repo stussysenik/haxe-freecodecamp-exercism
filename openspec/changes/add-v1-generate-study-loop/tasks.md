@@ -1,7 +1,7 @@
 ## 1. Walking skeleton
 
-- [ ] 1.1 Init git; scaffold `src/core|gen|app`, `test/`, `public/`, `build.hxml`, `test.hxml`; install utest; one trivial passing test; `haxe build.hxml` emits `public/app.js` rendering a placeholder — build, test, serve all proven
-- [ ] 1.2 Monochrome stylesheet with custom-property gray scale, mono type stack, dark-mode inversion; utest greps stylesheet to assert zero chromatic color values (red/green test)
+- [x] 1.1 Init git; scaffold `src/core|gen|app`, `test/`, `public/`, `build.hxml`, `test.hxml`; install utest; one trivial passing test; `haxe build.hxml` emits `public/app.js` rendering a placeholder — build, test, serve all proven
+- [x] 1.2 Monochrome stylesheet with custom-property gray scale, mono type stack, dark-mode inversion; utest greps stylesheet to assert zero chromatic color values (red/green test)
 
 ## 2. Core model (pure Haxe, all TDD)
 

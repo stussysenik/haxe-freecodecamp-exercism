@@ -1,0 +1,90 @@
+/* Monochrome essentialism. Zero hues — every color value has equal RGB channels.
+   Dark mode is inversion, not a second palette. Enforced by test/ChromaTest.hx. */
+
+:root {
+	--ink: #111111;
+	--paper: #ffffff;
+	--gray-1: #666666;
+	--gray-2: #999999;
+	--gray-3: #dddddd;
+
+	--type: "iA Writer Mono", "iA Writer Duospace", ui-monospace, SFMono-Regular,
+		Menlo, monospace;
+	--measure: 65ch;
+	--step: 1.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--ink: #ffffff;
+		--paper: #111111;
+		--gray-1: #999999;
+		--gray-2: #666666;
+		--gray-3: #333333;
+	}
+}
+
+* {
+	box-sizing: border-box;
+	margin: 0;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	background: var(--paper);
+	color: var(--ink);
+	font-family: var(--type);
+	font-size: 1rem;
+	line-height: 1.6;
+	padding: var(--step) max(var(--step), env(safe-area-inset-left));
+}
+
+#app {
+	max-width: var(--measure);
+	margin: 0 auto;
+}
+
+h1 {
+	font-size: 1rem;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	margin-bottom: calc(var(--step) / 3);
+}
+
+p {
+	color: var(--gray-1);
+}
+
+/* Feedback is typographic: weight, strikethrough, inversion. Never hue. */
+.correct {
+	font-weight: 700;
+}
+
+.incorrect {
+	text-decoration: line-through;
+	color: var(--gray-1);
+}
+
+.selected {
+	background: var(--ink);
+	color: var(--paper);
+}
+
+button,
+input {
+	font: inherit;
+	color: inherit;
+	background: transparent;
+	border: 1px solid var(--gray-3);
+	min-height: 44px;
+	padding: 0 calc(var(--step) / 2);
+}
+
+button:focus-visible,
+input:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 2px;
+}

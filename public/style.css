@@ -128,8 +128,30 @@ label {
 	color: var(--ink);
 }
 
+/* The card being studied: the question is the page, so it reads at full ink while
+   everything around it stays subordinate. */
+.prompt {
+	color: var(--ink);
+	margin-bottom: var(--step);
+}
+
+/* The back of a card, or the rubric: the thing being compared against. */
+.answer {
+	color: var(--ink);
+	font-weight: 700;
+	margin-top: calc(var(--step) / 2);
+}
+
+/* Grades sit in one row and stay reachable by thumb on a phone. */
+.grades {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(var(--step) / 3);
+}
+
 button,
-input {
+input,
+textarea {
 	font: inherit;
 	color: inherit;
 	background: transparent;
@@ -138,9 +160,33 @@ input {
 	padding: 0 calc(var(--step) / 2);
 }
 
-input {
+input,
+textarea {
 	display: block;
 	width: 100%;
+	margin-top: calc(var(--step) / 4);
+}
+
+textarea {
+	padding: calc(var(--step) / 3) calc(var(--step) / 2);
+	resize: vertical;
+}
+
+/* A gap is answered inside the sentence, so it cannot take the line to itself. */
+.gap {
+	display: inline-block;
+	width: 12ch;
+	margin: 0;
+	padding: 0 0.5ch;
+	border-width: 0 0 1px 0;
+	min-height: 0;
+}
+
+/* An option is a control the width of the line: the whole row is the touch target. */
+ol button {
+	display: block;
+	width: 100%;
+	text-align: left;
 	margin-top: calc(var(--step) / 4);
 }
 

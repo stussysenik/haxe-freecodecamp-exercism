@@ -5,6 +5,7 @@ import app.Store.Memory;
 import core.Content;
 import core.Event;
 import core.Library;
+import core.Session;
 import gen.Pipeline;
 import js.Browser;
 import js.Browser.document;
@@ -23,8 +24,34 @@ enum State {
 	Choosing(held:Array<Held>, topic:String, problem:Null<String>);
 	Working(step:Int, total:Int);
 	Outlining(hash:String, course:Null<Course>);
-	Studying(hash:String, course:Null<Course>);
+	Studying(sitting:Sitting);
+	/** A session is not open: either nothing was due (`null`) or this many were reviewed. **/
+	Resting(hash:String, reviewed:Null<Int>);
 	Reviewing(summary:core.Stats.Summary);
+}
+
+/**
+	Where a session has got to. The queue is settled when the session starts, so what is
+	asked cannot drift as answers are appended underneath it.
+**/
+typedef Sitting = {
+	final hash:String;
+	final session:String;
+	final cards:Array<Card>;
+	final at:Int;
+	final phase:Phase;
+};
+
+/**
+	How far the current card has got. Each case carries what the learner did, because
+	feedback is a rendering of that answer and of nothing else — there is no way to show
+	a mark without the answer it marks.
+**/
+enum Phase {
+	Asking;
+	Revealed(response:String);
+	Chose(option:Int, marked:Marked);
+	Filled(written:Array<String>, marked:Marked);
 }
 
 /**
@@ -82,7 +109,8 @@ class Main {
 			case Outline(hash):
 				store.course(hash, course -> set(Outlining(hash, course)));
 			case Study(hash):
-				store.course(hash, course -> set(Studying(hash, course)));
+				// A course that is not here reads the same whichever address asked for it.
+				store.course(hash, course -> course == null ? set(Outlining(hash, null)) : start(hash, course));
 			case Stats:
 				store.log(entries -> set(Reviewing(core.Stats.of(entries, Date.now().getTime(), -Date.now().getTimezoneOffset()))));
 		}
@@ -108,6 +136,61 @@ class Main {
 			});
 	}
 
+	// --- studying -----------------------------------------------------------
+
+	static function now():Float {
+		return Date.now().getTime();
+	}
+
+	/**
+		Opens a session on whatever the scheduler says is due. Nothing is asked before
+		`SessionStarted` is on disk, and the queue is read once — an answer appended
+		during the session must not reshuffle what is left of it.
+	**/
+	static function start(hash:String, course:Course) {
+		store.log(entries -> {
+			var cards = Session.queue(entries, course, now());
+			if (cards.length == 0)
+				return set(Resting(hash, null));
+			var session = 's' + now();
+			store.append(now(), SessionStarted(session),
+				() -> present({hash: hash, session: session, cards: cards, at: 0, phase: Asking}));
+		});
+	}
+
+	/** Every card is announced before it can be answered, so the log shows what was seen. **/
+	static function present(s:Sitting) {
+		store.append(now(), ItemPresented(s.session, s.cards[s.at].hash), () -> set(Studying(s)));
+	}
+
+	static function step(s:Sitting, at:Int, phase:Phase):Sitting {
+		return {hash: s.hash, session: s.session, cards: s.cards, at: at, phase: phase};
+	}
+
+	/** An answer the app graded: recorded, then shown, and the learner asks for the next. **/
+	static function mark(s:Sitting, phase:Phase, marked:Marked) {
+		store.append(now(), AnswerSubmitted(s.session, s.cards[s.at].hash, marked.response, marked.grade),
+			() -> set(Studying(step(s, s.at, phase))));
+	}
+
+	/** An answer the learner graded: they have already seen it, so grading moves on. **/
+	static function judge(s:Sitting, grade:Grade, response:String) {
+		var marked = Session.judged(grade, response);
+		store.append(now(), AnswerSubmitted(s.session, s.cards[s.at].hash, marked.response, marked.grade), () -> advance(s));
+	}
+
+	static function advance(s:Sitting) {
+		if (s.at + 1 < s.cards.length)
+			present(step(s, s.at + 1, Asking));
+		else
+			finish(s, s.cards.length);
+	}
+
+	/** Ends the session cleanly, whether the queue ran out or the learner stopped. **/
+	static function finish(s:Sitting, reviewed:Int) {
+		store.append(now(), SessionEnded(s.session), () -> set(Resting(s.hash, reviewed)));
+	}
+
 	// --- views --------------------------------------------------------------
 
 	static function render() {
@@ -120,9 +203,11 @@ class Main {
 			case Choosing(held, topic, problem): home(root, held, topic, problem);
 			case Working(step, total): working(root, step, total);
 			case Outlining(hash, course): outlining(root, hash, course);
-			case Studying(hash, course): studying(root, hash, course);
+			case Studying(sitting): studying(root, sitting);
+			case Resting(hash, reviewed): resting(root, hash, reviewed);
 			case Reviewing(summary): stats(root, summary);
 		}
+		document.onkeydown = keys();
 	}
 
 	static function home(root:Element, held:Array<Held>, topic:String, problem:Null<String>) {
@@ -192,18 +277,220 @@ class Main {
 			}
 			root.appendChild(list);
 		}
+		root.appendChild(link("study", Study(hash)));
 		root.appendChild(link("new topic", Home));
 	}
 
-	/** Task 4.2 builds the session here. The route exists so the skeleton is walkable. **/
-	static function studying(root:Element, hash:String, course:Null<Course>) {
-		if (course == null) {
-			root.appendChild(missing(hash));
-			return;
+	/**
+		One card, filling the screen. The position is stated rather than drawn, because a
+		progress bar would be a picture of a number the learner can simply read.
+	**/
+	static function studying(root:Element, s:Sitting) {
+		root.appendChild(text("p", '${s.at + 1} of ${s.cards.length}', "aside"));
+		switch (s.cards[s.at].item) {
+			case MultipleChoice(prompt, options, correct): choosing(root, s, prompt, options, correct);
+			case Cloze(body, gaps): filling(root, s, body, gaps);
+			case Flashcard(front, back): flashcard(root, s, front, back);
+			case FreeRecall(prompt, rubric): recalling(root, s, prompt, rubric);
 		}
-		root.appendChild(text("h1", course.title));
-		root.appendChild(text("p", "The study session is not built yet."));
+		var stop = button("stop");
+		stop.onclick = _ -> finish(s, s.at);
+		root.appendChild(stop);
+	}
+
+	/**
+		Once answered, the options stop being controls and become the reading: the right
+		one in full weight, a wrong choice struck through. Nothing is hidden — the learner
+		sees their answer and the expected one in the same glance.
+	**/
+	static function choosing(root:Element, s:Sitting, prompt:String, options:Array<String>, correct:Int) {
+		root.appendChild(text("p", prompt, "prompt"));
+		var list = document.createOListElement();
+		for (i in 0...options.length) {
+			var line = document.createLIElement();
+			switch (s.phase) {
+				case Chose(option, _):
+					line.appendChild(text("span", options[i], i == correct ? "correct" : (i == option ? "incorrect" : null)));
+				default:
+					var pick = button(options[i]);
+					pick.onclick = _ -> choose(s, options, correct, i);
+					line.appendChild(pick);
+			}
+			list.appendChild(line);
+		}
+		root.appendChild(list);
+		if (s.phase.match(Chose(_, _)))
+			root.appendChild(next(s));
+	}
+
+	static function choose(s:Sitting, options:Array<String>, correct:Int, option:Int) {
+		var marked = Session.chose(options, correct, option);
+		mark(s, Chose(option, marked), marked);
+	}
+
+	/** The gaps are answered in the sentence, and marked in the sentence. **/
+	static function filling(root:Element, s:Sitting, body:String, gaps:Array<String>) {
+		var segments = Session.segments(body, gaps.length);
+		var sentence = text("p", "", "prompt");
+		var inputs:Array<InputElement> = [];
+		for (i in 0...gaps.length) {
+			sentence.appendChild(document.createTextNode(segments[i]));
+			switch (s.phase) {
+				case Filled(written, _):
+					var right = Session.matches(gaps[i], written[i]);
+					sentence.appendChild(text("span", written[i] == "" ? "—" : written[i], right ? "correct" : "incorrect"));
+					if (!right)
+						sentence.appendChild(text("span", ' ${gaps[i]}', "correct"));
+				default:
+					var gap = field("text", "", "");
+					gap.className = "gap";
+					inputs.push(gap);
+					sentence.appendChild(gap);
+			}
+		}
+		sentence.appendChild(document.createTextNode(segments[gaps.length]));
+
+		switch (s.phase) {
+			case Filled(_, _):
+				root.appendChild(sentence);
+				root.appendChild(next(s));
+			default:
+				var form = document.createFormElement();
+				form.appendChild(sentence);
+				form.appendChild(button("check"));
+				form.onsubmit = event -> {
+					event.preventDefault();
+					var written = [for (gap in inputs) gap.value];
+					var marked = Session.filled(gaps, written);
+					mark(s, Filled(written, marked), marked);
+				};
+				root.appendChild(form);
+		}
+	}
+
+	/** Front, then back, then the learner's own verdict — no one else can grade recall. **/
+	static function flashcard(root:Element, s:Sitting, front:String, back:String) {
+		root.appendChild(text("p", front, "prompt"));
+		switch (s.phase) {
+			case Revealed(_):
+				root.appendChild(text("p", back, "answer"));
+				root.appendChild(grades(s, ""));
+			default:
+				var show = button("reveal");
+				show.onclick = _ -> reveal(s, "");
+				root.appendChild(show);
+		}
+	}
+
+	/**
+		Free recall is written before the rubric appears, so the rubric grades the answer
+		instead of writing it.
+	**/
+	static function recalling(root:Element, s:Sitting, prompt:String, rubric:String) {
+		root.appendChild(text("p", prompt, "prompt"));
+		switch (s.phase) {
+			case Revealed(response):
+				root.appendChild(text("p", response == "" ? "—" : response));
+				root.appendChild(text("p", 'A good answer: $rubric', "answer"));
+				root.appendChild(grades(s, response));
+			default:
+				var written = document.createTextAreaElement();
+				written.rows = 4;
+				written.autofocus = true;
+				var form = document.createFormElement();
+				form.appendChild(written);
+				form.appendChild(button("reveal"));
+				form.onsubmit = event -> {
+					event.preventDefault();
+					reveal(s, written.value);
+				};
+				root.appendChild(form);
+		}
+	}
+
+	static function reveal(s:Sitting, response:String) {
+		set(Studying(step(s, s.at, Revealed(response))));
+	}
+
+	static function grades(s:Sitting, response:String):Element {
+		var row = document.createDivElement();
+		row.className = "grades";
+		for (i => grade in [Again, Good, Easy]) {
+			var pick = button('${i + 1} ${grade.getName().toLowerCase()}');
+			pick.onclick = _ -> judge(s, grade, response);
+			row.appendChild(pick);
+		}
+		return row;
+	}
+
+	static function next(s:Sitting):Element {
+		var go = button("next");
+		go.onclick = _ -> advance(s);
+		return go;
+	}
+
+	static function resting(root:Element, hash:String, reviewed:Null<Int>) {
+		root.appendChild(text("h1", "done"));
+		root.appendChild(text("p", reviewed == null ? "Nothing is due in this course right now." : (reviewed == 1 ? "1 item reviewed." : '$reviewed items reviewed.')));
 		root.appendChild(link("outline", Outline(hash)));
+		root.appendChild(link("stats", Stats));
+		root.appendChild(link("home", Home));
+	}
+
+	// --- keyboard -----------------------------------------------------------
+
+	/**
+		The whole session runs from the keys, because that is how anyone doing more than a
+		handful of cards will actually work: digits pick an option or a grade, space or
+		enter reveals and moves on. While gaps are being typed the keys belong to the
+		inputs, and there is nothing to intercept.
+	**/
+	static function keys():Null<(js.html.KeyboardEvent) -> Void> {
+		return switch (state) {
+			case Studying(s):
+				switch (s.phase) {
+					case Asking:
+						switch (s.cards[s.at].item) {
+							case MultipleChoice(_, options, correct):
+								event -> {
+									var i = digit(event.key);
+									if (i >= 0 && i < options.length) {
+										event.preventDefault();
+										choose(s, options, correct, i);
+									}
+								};
+							case Flashcard(_, _):
+								event -> if (onward(event.key)) {
+									event.preventDefault();
+									reveal(s, "");
+								};
+							default: null;
+						}
+					case Revealed(response):
+						event -> {
+							var i = digit(event.key);
+							if (i >= 0 && i < 3) {
+								event.preventDefault();
+								judge(s, [Again, Good, Easy][i], response);
+							}
+						};
+					case Chose(_, _) | Filled(_, _):
+						event -> if (onward(event.key)) {
+							event.preventDefault();
+							advance(s);
+						};
+				}
+			default: null;
+		}
+	}
+
+	/** The 1-based number keys, as a 0-based index; -1 for anything else. **/
+	static function digit(key:String):Int {
+		return key.length == 1 ? "123456789".indexOf(key) : -1;
+	}
+
+	static function onward(key:String):Bool {
+		return key == " " || key == "Enter";
 	}
 
 	/** Task 4.3 adds the heatmap and export/import; the numbers are already a fold. **/

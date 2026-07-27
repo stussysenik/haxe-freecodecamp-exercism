@@ -22,6 +22,14 @@ class CanonicalTest extends Test {
 		Assert.equals("-42", Canonical.write(CInt(-42)));
 	}
 
+	function testIntegralNumbersPrintWithoutAFractionalPart() {
+		Assert.equals("7", Canonical.write(CNum(7)));
+		Assert.equals("0", Canonical.write(CNum(0)));
+		Assert.equals("-3", Canonical.write(CNum(-3)));
+		Assert.equals("1753660800000", Canonical.write(CNum(1753660800000)), "epoch milliseconds exceed Int32");
+		Assert.equals("1.5", Canonical.write(CNum(1.5)));
+	}
+
 	function testNestingIsStructural() {
 		var c = CObj([{k: "items", v: CList([CObj([{k: "n", v: CInt(1)}])])}]);
 		Assert.equals('{"items":[{"n":1}]}', Canonical.write(c));

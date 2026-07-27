@@ -1,0 +1,9 @@
+.env.local
+.env
+public/app.js
+public/app.js.map
+public/precache.json
+.haxelib/
+dump/
+.DS_Store
+node_modules/

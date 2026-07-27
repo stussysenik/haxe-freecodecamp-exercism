@@ -1,0 +1,28 @@
+## 1. Walking skeleton
+
+- [ ] 1.1 Init git; scaffold `src/core|gen|app`, `test/`, `public/`, `build.hxml`, `test.hxml`; install utest; one trivial passing test; `haxe build.hxml` emits `public/app.js` rendering a placeholder — build, test, serve all proven
+- [ ] 1.2 Monochrome stylesheet with custom-property gray scale, mono type stack, dark-mode inversion; utest greps stylesheet to assert zero chromatic color values (red/green test)
+
+## 2. Core model (pure Haxe, all TDD)
+
+- [ ] 2.1 Content model: `Course/Unit/Lesson/Item` enums, canonical JSON serialization, SHA-256 content addressing with Merkle child-hash inclusion; stability + dedup tests
+- [ ] 2.2 Event model: `Event` enum, versioned JSONL encode/decode, unknown-event preservation on decode; round-trip tests
+- [ ] 2.3 SRS fold: SM-2-lite `dueItems(log, now)` per spec scenarios (reset on again, growing intervals, determinism, new-item interleave)
+- [ ] 2.4 Stats fold: total reviews, streak, daily heatmap buckets; recomputation-equivalence test (fold(live log) == fold(exported JSONL))
+
+## 3. Generation
+
+- [ ] 3.1 Course JSON schema + validator in `src/gen/`; failure surfacing (typed errors, no repair); tests from malformed-output fixtures
+- [ ] 3.2 Cerebras client (chat completions, json_object mode) + two-stage prompt templates in `src/gen/prompts/`; key/model from local config; pick default model by validator pass-rate on 3 test topics
+- [ ] 3.3 Wire: topic input view → generate → validated tree → content store → `CourseGenerated` event → outline view; visible error + retry path
+
+## 4. App
+
+- [ ] 4.1 IndexedDB facade (`events` append-only, `content` by hash) + in-memory test adapter; hash router with 4 views; deep-link test
+- [ ] 4.2 Study session view: MCQ, cloze, flashcard flows with typographic feedback, session lifecycle events, keyboard operation (space/enter/1–4), ≥44px touch targets
+- [ ] 4.3 Stats view (reviews, streak, heatmap as text/blocks) + JSONL export/import with append-only union merge; round-trip test
+- [ ] 4.4 PWA: manifest, hand-written cache-first service worker with build-time precache list; offline behavior per spec (study works, generation states it needs network)
+
+## 5. Verification & handoff
+
+- [ ] 5.1 Full pass: `haxe test.hxml` green, success criteria in `SPEC.md` walked through, iOS home-screen install + offline study confirmed on device, README with commands

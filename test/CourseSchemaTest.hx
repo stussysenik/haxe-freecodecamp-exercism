@@ -15,15 +15,15 @@ class CourseSchemaTest extends Test {
 
 	static function errors(json:String):Array<SchemaError> {
 		return switch (CourseSchema.parse(json)) {
-			case Valid(_): [];
-			case Invalid(es): es;
+			case Ok(_): [];
+			case Failed(es): es;
 		}
 	}
 
 	static function course(json:String):Course {
 		return switch (CourseSchema.parse(json)) {
-			case Valid(c): c;
-			case Invalid(es): {
+			case Ok(c): c;
+			case Failed(es): {
 					Assert.fail("expected valid, got " + es);
 					null;
 				}
@@ -120,7 +120,7 @@ class CourseSchemaTest extends Test {
 	function testAFaultyItemInvalidatesTheWholeCourse() {
 		var partial = '{"title":"T","topic":"t","units":[{"title":"U","lessons":[{"title":"L","items":['
 			+ '{"kind":"flashcard","front":"f","back":"b"},{"kind":"flashcard","front":"f2"}]}]}]}';
-		Assert.same(Invalid([Missing("units[0].lessons[0].items[1].back")]), CourseSchema.parse(partial),
+		Assert.same(Failed([Missing("units[0].lessons[0].items[1].back")]), CourseSchema.parse(partial),
 			"no partial tree may reach the content store");
 	}
 }

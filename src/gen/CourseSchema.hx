@@ -13,10 +13,23 @@ enum SchemaError {
 	UnknownKind(path:String, kind:String);
 }
 
-enum Validated {
-	Valid(course:Course);
-	Invalid(errors:Array<SchemaError>);
+/** Validation either yields the value or the reasons it could not. Never both, never partial. **/
+enum Outcome<T> {
+	Ok(value:T);
+	Failed(errors:Array<SchemaError>);
 }
+
+/** Stage one of generation: the shape of a course, with lessons named but not yet written. **/
+typedef Outline = {
+	final title:String;
+	final topic:String;
+	final units:Array<OutlineUnit>;
+};
+
+typedef OutlineUnit = {
+	final title:String;
+	final lessons:Array<String>;
+};
 
 /**
 	The authority on generated content. A model's JSON becomes a content tree only by
@@ -31,21 +44,44 @@ enum Validated {
 	Unrecognized fields are ignored — tolerating extra keys is not repair.
 **/
 class CourseSchema {
-	public static function parse(json:String):Validated {
-		var data:Dynamic = try haxe.Json.parse(json) catch (_:Dynamic) return Invalid([NotJson]);
-		return validate(data);
+	public static function parse(json:String):Outcome<Course> {
+		return read(json, (data, errors) -> {
+			title: str(data, "title", errors),
+			topic: str(data, "topic", errors),
+			units: [for (u in list(data, "units", 1, errors)) unit(u.value, u.path, errors)]
+		});
 	}
 
-	public static function validate(data:Dynamic):Validated {
+	/** Stage one: lessons arrive as titles only, so the model plans before it writes. **/
+	public static function parseOutline(json:String):Outcome<Outline> {
+		return read(json, (data, errors) -> {
+			title: str(data, "title", errors),
+			topic: str(data, "topic", errors),
+			units: [
+				for (u in list(data, "units", 1, errors))
+					if (isObject(u.value)) {
+						title: str(u.value, "title", errors, u.path),
+						lessons: strings(u.value, "lessons", 1, errors, u.path)
+					} else {
+						errors.push(WrongType(u.path, "object"));
+						{title: "", lessons: []};
+					}
+			]
+		});
+	}
+
+	/** Stage two: the items for a single lesson, written against that lesson's title. **/
+	public static function parseItems(json:String):Outcome<Array<Item>> {
+		return read(json, (data, errors) -> [for (i in list(data, "items", 1, errors)) item(i.value, i.path, errors)]);
+	}
+
+	static function read<T>(json:String, build:(data:Dynamic, errors:Array<SchemaError>) -> T):Outcome<T> {
+		var data:Dynamic = try haxe.Json.parse(json) catch (_:Dynamic) return Failed([NotJson]);
 		if (!isObject(data))
-			return Invalid([WrongType("", "object")]);
-
+			return Failed([WrongType("", "object")]);
 		var errors = [];
-		var title = str(data, "title", errors);
-		var topic = str(data, "topic", errors);
-		var units = [for (u in list(data, "units", 1, errors)) unit(u.value, u.path, errors)];
-
-		return errors.length > 0 ? Invalid(errors) : Valid({title: title, topic: topic, units: units});
+		var value = build(data, errors);
+		return errors.length > 0 ? Failed(errors) : Ok(value);
 	}
 
 	static function unit(data:Dynamic, path:String, errors:Array<SchemaError>):Unit {

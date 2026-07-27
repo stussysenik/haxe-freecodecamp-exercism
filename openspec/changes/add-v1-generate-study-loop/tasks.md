@@ -13,7 +13,8 @@
 ## 3. Generation
 
 - [x] 3.1 Course JSON schema + validator in `src/gen/`; failure surfacing (typed errors, no repair); tests from malformed-output fixtures
-- [ ] 3.2 Cerebras client (chat completions, json_object mode) + two-stage prompt templates in `src/gen/prompts/`; key/model from local config; pick default model by validator pass-rate on 3 test topics
+- [x] 3.2a Cerebras contract as pure data — request construction, reply reading, two-stage prompts, retry text built from validator errors. Transport deliberately excluded: `src/gen` is target-agnostic under the purity gate, so `src/app` performs the call (wired in 3.3)
+- [ ] 3.2b Pick the default model by validator pass-rate on 3 test topics — **blocked**: needs a Cerebras key in `.env.local`, which does not exist in this working copy. `Cerebras.DEFAULT_MODEL` currently holds the design's starting point (`llama-3.3-70b`), unmeasured
 - [ ] 3.3 Wire: topic input view → generate → validated tree → content store → `CourseGenerated` event → outline view; visible error + retry path
 
 ## 4. App

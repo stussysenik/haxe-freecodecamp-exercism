@@ -142,6 +142,42 @@ label {
 	margin-top: calc(var(--step) / 2);
 }
 
+/* Three months of days, a week to a row. The counts are stated in words above it, so
+   this carries the one thing words are bad at: the shape of a habit over time. Five
+   steps in the same grays as everything else — an unstudied day is an outline, not a
+   fill, because nothing happened and the grid should say so. */
+.heatmap {
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	gap: 2px;
+	max-width: 21ch;
+	margin-top: var(--step);
+}
+
+.heatmap span {
+	aspect-ratio: 1;
+}
+
+.heatmap .level-0 {
+	box-shadow: inset 0 0 0 1px var(--gray-3);
+}
+
+.heatmap .level-1 {
+	background: var(--gray-3);
+}
+
+.heatmap .level-2 {
+	background: var(--gray-2);
+}
+
+.heatmap .level-3 {
+	background: var(--gray-1);
+}
+
+.heatmap .level-4 {
+	background: var(--ink);
+}
+
 /* Grades sit in one row and stay reachable by thumb on a phone. */
 .grades {
 	display: flex;

@@ -131,7 +131,8 @@ class Pipeline {
 		}
 	}
 
-	static function fault(e:SchemaError):String {
+	/** One schema fault in plain words. Public because an import is validated the same way. **/
+	public static function fault(e:SchemaError):String {
 		return switch (e) {
 			case NotJson: "the reply was not JSON";
 			case Missing(path): '$path is missing';

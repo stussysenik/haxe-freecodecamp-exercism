@@ -11,6 +11,10 @@ typedef DayCount = {
 typedef Summary = {
 	final reviews:Int;
 	final streak:Int;
+
+	/** The day the fold ran, so a window of recent days can be drawn from the summary alone. **/
+	final today:Int;
+
 	final heatmap:Array<DayCount>;
 };
 
@@ -38,11 +42,38 @@ class Stats {
 			}
 		var days = [for (d in counts.keys()) d];
 		days.sort((a, b) -> a - b);
+		var today = dayOf(now, tzOffsetMinutes);
 		return {
 			reviews: reviews,
-			streak: streak(counts, dayOf(now, tzOffsetMinutes)),
+			streak: streak(counts, today),
+			today: today,
 			heatmap: [for (d in days) {day: d, count: counts.get(d)}]
 		};
+	}
+
+	/**
+		The last `days` days ending today, oldest first, including the days nothing was
+		studied — a heatmap with its empty days left out is a picture of a different month.
+	**/
+	public static function window(s:Summary, days:Int):Array<DayCount> {
+		var counts = new Map<Int, Int>();
+		for (d in s.heatmap)
+			counts.set(d.day, d.count);
+		var first = s.today - days + 1;
+		return [
+			for (i in 0...days) {
+				var day = first + i;
+				{day: day, count: counts.exists(day) ? counts.get(day) : 0}
+			}
+		];
+	}
+
+	/**
+		A day's reviews as one of five densities. The exact count is a number the learner
+		can read; what a row of days is for is the shape, and a shape needs steps.
+	**/
+	public static function level(count:Int):Int {
+		return if (count == 0) 0 else if (count < 3) 1 else if (count < 10) 2 else if (count < 25) 3 else 4;
 	}
 
 	static function dayOf(at:Float, tzOffsetMinutes:Int):Int {

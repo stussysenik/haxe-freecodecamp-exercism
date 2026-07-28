@@ -114,4 +114,66 @@ class EventLogTest extends Test {
 			err = e;
 		Assert.same(MissingField(1, "type"), err);
 	}
+
+	// --- merging ------------------------------------------------------------
+
+	function testMergingALogWithItselfChangesNothing() {
+		Assert.same(SAMPLE, EventLog.merge(SAMPLE, SAMPLE));
+	}
+
+	function testMergingIsIdempotent() {
+		var once = EventLog.merge(SAMPLE, [entry(2500, SessionEnded("s0"))]);
+		Assert.same(once, EventLog.merge(once, SAMPLE));
+	}
+
+	function testMergingKeepsEverythingFromBothSides() {
+		var mine = [entry(1000, SessionStarted("s1")), entry(3000, SessionEnded("s1"))];
+		var theirs = [entry(2000, SessionStarted("s2")), entry(3000, SessionEnded("s1"))];
+		Assert.same([mine[0], theirs[0], mine[1]], EventLog.merge(mine, theirs));
+	}
+
+	function testMergedEntriesAreChronological() {
+		var late = [entry(9000, SessionEnded("s1"))];
+		var early = [entry(1000, SessionStarted("s1")), entry(5000, ItemPresented("s1", "h"))];
+		Assert.same([early[0], early[1], late[0]], EventLog.merge(late, early));
+	}
+
+	function testTwoDifferentEventsAtOneInstantBothSurvive() {
+		// Identity is what the line says, not when it was said.
+		var a = entry(7, ItemPresented("s1", "a"));
+		var b = entry(7, ItemPresented("s1", "b"));
+		Assert.equals(2, EventLog.merge([a], [b]).length);
+	}
+
+	function testMergingIsUnorderedInWhatItKeeps() {
+		var mine = [entry(1000, SessionStarted("s1"))];
+		var theirs = [entry(2000, SessionEnded("s1"))];
+		Assert.same(EventLog.merge(mine, theirs), EventLog.merge(theirs, mine));
+	}
+
+	function testAnImportedLogIsMergedThroughItsText() {
+		// The route an export actually takes: encode, decode, merge.
+		var exported = EventLog.decode(EventLog.encode(SAMPLE));
+		Assert.same(SAMPLE, EventLog.merge(SAMPLE, exported));
+	}
+
+	function testUninterpretableLinesMergeByTheirText() {
+		var raw = '{"at":9,"type":"itemSkipped","v":1}';
+		var one = [entry(9, Unknown(raw))];
+		var other = [entry(9, Unknown('{"at":9,"type":"itemPaused","v":1}'))];
+		Assert.equals(1, EventLog.merge(one, one).length, "a line this build cannot read still has an identity");
+		Assert.equals(2, EventLog.merge(one, other).length);
+	}
+
+	function testDuplicatesWithinOneSideAreCollapsed() {
+		var e = entry(1, SessionStarted("s1"));
+		Assert.equals(1, EventLog.merge([e, e], []).length);
+	}
+
+	function testFreshIsWhatTheImportHasToAppend() {
+		var mine = [entry(1000, SessionStarted("s1"))];
+		var theirs = [entry(1000, SessionStarted("s1")), entry(2000, SessionEnded("s1"))];
+		Assert.same([theirs[1]], EventLog.fresh(mine, theirs));
+		Assert.same([], EventLog.fresh(theirs, mine), "an import that adds nothing appends nothing");
+	}
 }

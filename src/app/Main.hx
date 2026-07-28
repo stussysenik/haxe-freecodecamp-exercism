@@ -2,10 +2,14 @@ package app;
 
 import app.Route;
 import app.Store.Memory;
+import core.Bundle;
 import core.Content;
 import core.Event;
+import core.EventLog;
 import core.Library;
 import core.Session;
+import core.Stats.Summary;
+import gen.CourseSchema;
 import gen.Pipeline;
 import js.Browser;
 import js.Browser.document;
@@ -27,7 +31,13 @@ enum State {
 	Studying(sitting:Sitting);
 	/** A session is not open: either nothing was due (`null`) or this many were reviewed. **/
 	Resting(hash:String, reviewed:Null<Int>);
-	Reviewing(summary:core.Stats.Summary);
+	Reviewing(summary:Summary, said:Null<Said>);
+}
+
+/** What came of the last import — stated either way, since an import that changed nothing looks exactly like one that was never read. **/
+enum Said {
+	Added(events:Int, courses:Int);
+	Refused(why:String);
 }
 
 /**
@@ -111,9 +121,14 @@ class Main {
 			case Study(hash):
 				// A course that is not here reads the same whichever address asked for it.
 				store.course(hash, course -> course == null ? set(Outlining(hash, null)) : start(hash, course));
-			case Stats:
-				store.log(entries -> set(Reviewing(core.Stats.of(entries, Date.now().getTime(), -Date.now().getTimezoneOffset()))));
+			case Route.Stats:
+				reviewing(null);
 		}
+	}
+
+	/** The stats view is reached twice — by address, and again after an import. **/
+	static function reviewing(said:Null<Said>) {
+		store.log(entries -> set(Reviewing(core.Stats.of(entries, now(), -Date.now().getTimezoneOffset()), said)));
 	}
 
 	// --- generating ---------------------------------------------------------
@@ -191,6 +206,93 @@ class Main {
 		store.append(now(), SessionEnded(s.session), () -> set(Resting(s.hash, reviewed)));
 	}
 
+	// --- carrying it elsewhere ----------------------------------------------
+
+	/**
+		The whole of this device's learning as one file: every event, and every course
+		those events point at. The log alone would back up the numbers and nothing that
+		could be studied again, since events name items by address rather than by text.
+	**/
+	static function save() {
+		store.log(entries -> courses([for (held in Library.of(entries)) held.hash],
+			held -> download(Bundle.write(held, EventLog.merge(entries, []), CourseSchema.write))));
+	}
+
+	/** Reads courses one after another, because the store answers one at a time. **/
+	static function courses(hashes:Array<String>, done:(Array<Course>) -> Void) {
+		var held = [];
+		function read(i:Int) {
+			if (i == hashes.length)
+				return done(held);
+			store.course(hashes[i], course -> {
+				if (course != null)
+					held.push(course);
+				read(i + 1);
+			});
+		}
+		read(0);
+	}
+
+	/**
+		An import is a union, never a replacement: the file's events that this device has
+		not already recorded are appended, and its courses are kept under the addresses
+		they already have. Importing the same file twice adds nothing the second time.
+	**/
+	static function load(file:String, summary:Summary) {
+		var cargo = try Bundle.read(file, accept) catch (e:EventError) {
+			return set(Reviewing(summary, Refused(trouble(e))));
+		} catch (why:String) {
+			return set(Reviewing(summary, Refused(why)));
+		}
+		store.log(entries -> {
+			var added = EventLog.fresh(entries, cargo.entries);
+			keep(cargo.courses, () -> append(added, () -> reviewing(Added(added.length, cargo.courses.length))));
+		});
+	}
+
+	/** Reading a course out of a file is reading a generation: same validator, same refusal. **/
+	static function accept(json:String):Course {
+		return switch (CourseSchema.parse(json)) {
+			case Ok(course): course;
+			case Failed(errors): throw 'That file holds a course this app cannot accept: ' + [for (e in errors) Pipeline.fault(e)].join("; ") + ".";
+		}
+	}
+
+	static function trouble(e:EventError):String {
+		return switch (e) {
+			case NotJson(line, _): 'Line $line of that file is not JSON.';
+			case MissingField(line, field): 'Line $line of that file has no $field.';
+		}
+	}
+
+	static function keep(held:Array<Course>, done:() -> Void) {
+		function next(i:Int) {
+			if (i == held.length)
+				return done();
+			store.keep(held[i], _ -> next(i + 1));
+		}
+		next(0);
+	}
+
+	static function append(entries:Array<Entry>, done:() -> Void) {
+		function next(i:Int) {
+			if (i == entries.length)
+				return done();
+			store.append(entries[i].at, entries[i].event, () -> next(i + 1));
+		}
+		next(0);
+	}
+
+	/** Hands the file to the browser, which is the only part of this that is not the app's. **/
+	static function download(file:String) {
+		var url = js.html.URL.createObjectURL(new js.html.Blob([file], {type: "application/x-ndjson"}));
+		var link = document.createAnchorElement();
+		link.href = url;
+		link.download = "study-log.jsonl";
+		link.click();
+		js.html.URL.revokeObjectURL(url);
+	}
+
 	// --- views --------------------------------------------------------------
 
 	static function render() {
@@ -205,7 +307,7 @@ class Main {
 			case Outlining(hash, course): outlining(root, hash, course);
 			case Studying(sitting): studying(root, sitting);
 			case Resting(hash, reviewed): resting(root, hash, reviewed);
-			case Reviewing(summary): stats(root, summary);
+			case Reviewing(summary, said): stats(root, summary, said);
 		}
 		document.onkeydown = keys();
 	}
@@ -250,7 +352,7 @@ class Main {
 			}
 			root.appendChild(list);
 		}
-		root.appendChild(link("stats", Stats));
+		root.appendChild(link("stats", Route.Stats));
 	}
 
 	static function working(root:Element, step:Int, total:Int) {
@@ -433,7 +535,7 @@ class Main {
 		root.appendChild(text("h1", "done"));
 		root.appendChild(text("p", reviewed == null ? "Nothing is due in this course right now." : (reviewed == 1 ? "1 item reviewed." : '$reviewed items reviewed.')));
 		root.appendChild(link("outline", Outline(hash)));
-		root.appendChild(link("stats", Stats));
+		root.appendChild(link("stats", Route.Stats));
 		root.appendChild(link("home", Home));
 	}
 
@@ -493,12 +595,70 @@ class Main {
 		return key == " " || key == "Enter";
 	}
 
-	/** Task 4.3 adds the heatmap and export/import; the numbers are already a fold. **/
-	static function stats(root:Element, summary:core.Stats.Summary) {
+	static inline final WEEKS = 12;
+
+	/**
+		Everything here is folded from the log at the moment it is shown — there is no
+		counter anywhere that could drift from it. The file below is the same log, which is
+		why the numbers survive being carried to another device.
+	**/
+	static function stats(root:Element, summary:Summary, said:Null<Said>) {
 		root.appendChild(text("h1", "stats"));
 		root.appendChild(text("p", summary.reviews == 1 ? "1 review" : '${summary.reviews} reviews'));
 		root.appendChild(text("p", summary.streak == 1 ? "1 day streak" : '${summary.streak} day streak'));
+
+		root.appendChild(heatmap(summary));
+		root.appendChild(text("p", 'the last $WEEKS weeks, ending today', "aside"));
+
+		root.appendChild(text("h2", "this log as a file"));
+		root.appendChild(text("p", "Everything above and every course behind it. Importing a file adds what this device has not seen and changes nothing else."));
+
+		var out = button("export");
+		out.onclick = _ -> save();
+		root.appendChild(out);
+
+		var file = field("file", "", "");
+		file.accept = ".jsonl,application/x-ndjson";
+		file.onchange = _ -> read(file, text -> load(text, summary));
+		root.appendChild(label("import", "Import a log", file));
+
+		switch (said) {
+			case null:
+			case Added(events, courses):
+				root.appendChild(text("p", events == 0 ? "That log held nothing this device had not already recorded." : '$events events and $courses courses taken in.',
+					"aside"));
+			case Refused(why):
+				root.appendChild(text("p", why, "problem"));
+		}
 		root.appendChild(link("home", Home));
+	}
+
+	/**
+		The days as a grid of weeks, densest where the most was reviewed. A count per day
+		is a number nobody reads; the shape of the last three months is the point, so the
+		exact figures stay in the lines above and this stays a shape.
+	**/
+	static function heatmap(summary:Summary):Element {
+		var grid = document.createDivElement();
+		grid.className = "heatmap";
+		grid.setAttribute("role", "img");
+		grid.setAttribute("aria-label", 'Reviews on each of the last ${WEEKS * 7} days');
+		for (day in core.Stats.window(summary, WEEKS * 7)) {
+			var cell = document.createSpanElement();
+			cell.className = "level-" + core.Stats.level(day.count);
+			grid.appendChild(cell);
+		}
+		return grid;
+	}
+
+	/** The chosen file's text, or nothing if the picker was dismissed. **/
+	static function read(input:InputElement, done:(String) -> Void) {
+		var file = input.files.length > 0 ? input.files[0] : null;
+		if (file == null)
+			return;
+		var reader = new js.html.FileReader();
+		reader.onload = _ -> done(Std.string(reader.result));
+		reader.readAsText(file);
 	}
 
 	// --- elements -----------------------------------------------------------

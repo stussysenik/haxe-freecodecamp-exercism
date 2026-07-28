@@ -82,6 +82,34 @@ class StatsTest extends Test {
 		Assert.same([{day: D0 + 1, count: 1}], Stats.of([late], T0 + DAY, 120).heatmap);
 	}
 
+	// --- the heatmap as something to look at --------------------------------
+
+	function testWindowIsDenseAndEndsToday() {
+		var s = Stats.of([answer(T0), answer(T0 + DAY * 2)], T0 + DAY * 2);
+		Assert.same([{day: D0, count: 1}, {day: D0 + 1, count: 0}, {day: D0 + 2, count: 1}], Stats.window(s, 3));
+	}
+
+	function testWindowShowsDaysBeforeAnythingWasStudied() {
+		var s = Stats.of([answer(T0)], T0);
+		Assert.same([{day: D0 - 1, count: 0}, {day: D0, count: 1}], Stats.window(s, 2));
+	}
+
+	function testWindowForgetsWhatFellOutOfIt() {
+		var s = Stats.of([answer(T0), answer(T0 + DAY * 9)], T0 + DAY * 9);
+		Assert.same([{day: D0 + 9, count: 1}], Stats.window(s, 1));
+	}
+
+	function testTodayIsPartOfTheSummary() {
+		// The window is drawn from the summary alone, so the fold has to say when it ran.
+		Assert.equals(D0, Stats.of([], T0 + 3600000).today);
+		Assert.equals(D0 + 1, Stats.of([], T0 + 3600000, 1440).today);
+	}
+
+	function testDensityRisesWithTheCountAndStopsAtTheTop() {
+		Assert.equals(0, Stats.level(0));
+		Assert.same([1, 1, 2, 2, 3, 3, 4, 4], [for (n in [1, 2, 3, 9, 10, 24, 25, 400]) Stats.level(n)]);
+	}
+
 	function testRecomputationFromExportedJsonlIsIdentical() {
 		var log:Array<Entry> = [
 			{at: T0, event: CourseGenerated("monads", "llama-3.3-70b", "root")},

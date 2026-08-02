@@ -43,7 +43,14 @@ class Idb implements Store {
 			trouble("This browser has no local database. Courses and history will be lost when you close the tab.");
 			return done(new Memory());
 		}
-		var request = factory.open(NAME, {version: VERSION});
+		// The version is a number, not an options object: `IDBFactory.open` coerces its
+		// second argument to an unsigned long long and throws outright on anything else —
+		// synchronously, before any handler below could report it.
+		var request = try factory.open(NAME, VERSION) catch (_:Dynamic) null;
+		if (request == null) {
+			trouble("This device would not open a local database. Courses and history will be lost when you close the tab.");
+			return done(new Memory());
+		}
 		request.onupgradeneeded = _ -> {
 			var db:Database = request.result;
 			if (!db.objectStoreNames.contains(CONTENT))

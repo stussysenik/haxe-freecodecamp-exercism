@@ -3,3 +3,4 @@
 -js public/app.js
 -D js-es=6
 --dce full
+--cmd sh tools/precache.sh

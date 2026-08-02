@@ -2,8 +2,9 @@
 .env
 public/app.js
 public/app.js.map
-public/precache.json
+public/sw.js
 .haxelib/
 dump/
 .DS_Store
 node_modules/
+.scratch/

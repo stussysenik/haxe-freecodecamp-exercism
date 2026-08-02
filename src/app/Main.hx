@@ -85,7 +85,12 @@ class Main {
 
 	static function main() {
 		render();
+		install();
 		Browser.window.onhashchange = _ -> go();
+		// Whether there is a network is part of what the generation view says, so a device
+		// that loses or regains one redraws rather than leaving the claim stale.
+		Browser.window.addEventListener("online", _ -> render());
+		Browser.window.addEventListener("offline", _ -> render());
 		Idb.open(reason -> {
 			note = reason;
 			render();
@@ -93,6 +98,26 @@ class Main {
 			store = opened;
 			go();
 		});
+	}
+
+	/**
+		Hands the shell to the service worker. Failing to register is not worth a word on
+		screen — the app runs exactly as it did, it just will not open without a network —
+		so this fails silently rather than crowding the view with a fact about caching.
+	**/
+	static function install() {
+		if (Browser.navigator.serviceWorker == null)
+			return;
+		try
+			Browser.navigator.serviceWorker.register("sw.js")
+		catch (_:Dynamic) {}
+	}
+
+	/** Generation is the one thing here that needs the network. **/
+	static inline final OFFLINE = "This device is offline. Generating needs a connection; courses already here can still be studied.";
+
+	static function online():Bool {
+		return try Browser.navigator.onLine catch (_:Dynamic) true;
 	}
 
 	static function set(next:State) {
@@ -135,6 +160,8 @@ class Main {
 
 	static function generate(topic:String, held:Array<Held>) {
 		var key = Config.key();
+		if (!online())
+			return set(Choosing(held, topic, OFFLINE));
 		if (key == null)
 			return set(Choosing(held, topic, "Enter a Cerebras API key first."));
 		if (StringTools.trim(topic) == "")
@@ -331,7 +358,11 @@ class Main {
 		} else {
 			var input = field("text", "e.g. the Krebs cycle", topic);
 			form.appendChild(label("topic", "Topic", input));
-			form.appendChild(button(problem == null ? "generate" : "try again"));
+			var go = button(problem == null ? "generate" : "try again");
+			go.disabled = !online();
+			form.appendChild(go);
+			if (!online() && problem != OFFLINE)
+				form.appendChild(text("p", OFFLINE, "aside"));
 			form.onsubmit = event -> {
 				event.preventDefault();
 				generate(input.value, held);
@@ -625,7 +656,7 @@ class Main {
 		switch (said) {
 			case null:
 			case Added(events, courses):
-				root.appendChild(text("p", events == 0 ? "That log held nothing this device had not already recorded." : '$events events and $courses courses taken in.',
+				root.appendChild(text("p", events == 0 ? "That log held nothing this device had not already recorded." : '$events events and ${courses == 1 ? "1 course" : '$courses courses'} taken in.',
 					"aside"));
 			case Refused(why):
 				root.appendChild(text("p", why, "problem"));
